@@ -1,13 +1,16 @@
 // Three.js 场景：增强版赛博朋克背景，支持星流与鼠标交互视差。
+const _h = (typeof window !== "undefined" && window.CyberHelpers) || {};
 const canvas = document.getElementById("bg-canvas");
 const statusNode = document.getElementById("render-status");
 
 function setStatus(message, isError = false) {
-  if (!statusNode) {
-    return;
-  }
-  statusNode.textContent = message;
-  statusNode.style.color = isError ? "#ff7dcf" : "#38f2ff";
+  _h.setStatus
+    ? _h.setStatus(statusNode, message, isError)
+    : (() => {
+        if (!statusNode) return;
+        statusNode.textContent = message;
+        statusNode.style.color = isError ? "#ff7dcf" : "#38f2ff";
+      })();
 }
 
 async function loadThreeModule() {
@@ -20,11 +23,11 @@ async function loadThreeModule() {
 }
 
 function randomRange(min, max) {
-  return min + Math.random() * (max - min);
+  return _h.randomRange ? _h.randomRange(min, max) : min + Math.random() * (max - min);
 }
 
 function clamp(value, min, max) {
-  return Math.min(Math.max(value, min), max);
+  return _h.clamp ? _h.clamp(value, min, max) : Math.min(Math.max(value, min), max);
 }
 
 async function initScene() {

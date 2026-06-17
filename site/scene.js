@@ -1,14 +1,12 @@
 // Three.js 场景：增强版赛博朋克背景，支持星流与鼠标交互视差。
-const canvas = document.getElementById("bg-canvas");
-const statusNode = document.getElementById("render-status");
+import { randomRange, clamp, createStatusUpdater, sharedState } from "./utils.js";
 
-function setStatus(message, isError = false) {
-  if (!statusNode) {
-    return;
-  }
-  statusNode.textContent = message;
-  statusNode.style.color = isError ? "#ff7dcf" : "#38f2ff";
-}
+const canvas = document.getElementById("bg-canvas");
+const setStatus = createStatusUpdater(
+  document.getElementById("render-status"),
+  "#38f2ff",
+  "#ff7dcf"
+);
 
 async function loadThreeModule() {
   try {
@@ -17,14 +15,6 @@ async function loadThreeModule() {
     console.warn("unpkg 加载 three.js 失败，尝试 jsDelivr。", firstError);
     return import("https://cdn.jsdelivr.net/npm/three@0.166.1/build/three.module.js");
   }
-}
-
-function randomRange(min, max) {
-  return min + Math.random() * (max - min);
-}
-
-function clamp(value, min, max) {
-  return Math.min(Math.max(value, min), max);
 }
 
 async function initScene() {
@@ -167,7 +157,7 @@ async function initScene() {
       if (!event?.detail) {
         return;
       }
-      stage.scrollProgress = Math.min(Math.max(event.detail.progress || 0, 0), 1);
+      stage.scrollProgress = clamp(event.detail.progress || 0, 0, 1);
     };
     window.addEventListener("cyber-scroll", onScrollProgress);
 
@@ -186,7 +176,7 @@ async function initScene() {
     const animate = () => {
       const elapsed = clock.getElapsedTime();
       const positions = starsGeometry.attributes.position.array;
-      stage.beatEnergy = Math.min(Math.max(Number(window.__cyberBeatEnergy || 0), 0), 1);
+      stage.beatEnergy = clamp(Number(sharedState.beatEnergy || 0), 0, 1);
 
       const speedBoost = 1 + stage.scrollProgress * 2 + stage.beatEnergy * 2.6;
       const cameraTargetZ = 22 - stage.scrollProgress * 4.8 + stage.beatEnergy * 0.8;

@@ -1,5 +1,6 @@
 // 页面交互特效：滚动分镜、入场故障切换与 WebAudio 节奏联动。
 (function initEffects() {
+  var _h = (typeof window !== "undefined" && window.CyberHelpers) || {};
   const root = document.documentElement;
   const body = document.body;
   const cursorGlow = document.getElementById("cursor-glow");
@@ -48,7 +49,7 @@
   );
   cards.forEach((card) => observer.observe(card));
 
-  const chipBackText = {
+  const chipBackText = _h.chipBackText || {
     "AI Agents": "Agent 架构",
     "LLM Workflow": "链路编排",
     RAG: "检索增强",
@@ -99,10 +100,16 @@
     });
     chip.addEventListener("pointermove", (event) => {
       const rect = chip.getBoundingClientRect();
-      const x = (event.clientX - rect.left) / rect.width - 0.5;
-      const y = (event.clientY - rect.top) / rect.height - 0.5;
-      chip.style.setProperty("--chip-tilt-x", `${(-y * 10).toFixed(2)}deg`);
-      chip.style.setProperty("--chip-tilt-y", `${(x * 14).toFixed(2)}deg`);
+      if (_h.computeChipTilt) {
+        const tilt = _h.computeChipTilt(event.clientX, event.clientY, rect);
+        chip.style.setProperty("--chip-tilt-x", tilt.tiltX);
+        chip.style.setProperty("--chip-tilt-y", tilt.tiltY);
+      } else {
+        const x = (event.clientX - rect.left) / rect.width - 0.5;
+        const y = (event.clientY - rect.top) / rect.height - 0.5;
+        chip.style.setProperty("--chip-tilt-x", `${(-y * 10).toFixed(2)}deg`);
+        chip.style.setProperty("--chip-tilt-y", `${(x * 14).toFixed(2)}deg`);
+      }
     });
     chip.addEventListener("pointerleave", () => {
       chip.style.setProperty("--chip-tilt-x", "0deg");
@@ -149,8 +156,9 @@
 
   const updateScrollProgress = () => {
     const scrollTop = window.scrollY;
-    const maxScrollable = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
-    const progress = Math.min(scrollTop / maxScrollable, 1);
+    const progress = _h.computeScrollProgress
+      ? _h.computeScrollProgress(scrollTop, document.documentElement.scrollHeight, window.innerHeight)
+      : Math.min(scrollTop / Math.max(document.documentElement.scrollHeight - window.innerHeight, 1), 1);
     root.style.setProperty("--scroll-progress", progress.toFixed(4));
     window.dispatchEvent(
       new CustomEvent("cyber-scroll", {

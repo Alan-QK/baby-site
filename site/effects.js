@@ -1,4 +1,12 @@
 // 页面交互特效：滚动分镜、入场故障切换与 WebAudio 节奏联动。
+import {
+  clamp,
+  createStatusUpdater,
+  onceVisible,
+  restartAnimation,
+  sharedState
+} from "./utils.js";
+
 (function initEffects() {
   const root = document.documentElement;
   const body = document.body;
@@ -32,21 +40,14 @@
   window.setInterval(flicker, 4200);
 
   const cards = Array.from(document.querySelectorAll(".card"));
-  const observer = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) {
-          return;
-        }
-        const element = entry.target;
-        element.classList.add("is-visible", "is-glitch-in");
-        window.setTimeout(() => element.classList.remove("is-glitch-in"), 280);
-        observer.unobserve(element);
-      });
+  onceVisible(
+    cards,
+    (element) => {
+      element.classList.add("is-visible", "is-glitch-in");
+      window.setTimeout(() => element.classList.remove("is-glitch-in"), 280);
     },
     { threshold: 0.18, rootMargin: "0px 0px -8% 0px" }
   );
-  cards.forEach((card) => observer.observe(card));
 
   const chipBackText = {
     "AI Agents": "Agent 架构",
@@ -114,10 +115,7 @@
   const triggerProjectScan = () => {
     projectCards.forEach((card, index) => {
       window.setTimeout(() => {
-        card.classList.remove("is-scan");
-        // 触发重排，确保动画可重复执行。
-        void card.offsetWidth;
-        card.classList.add("is-scan");
+        restartAnimation(card, "is-scan");
       }, index * 130);
     });
   };
@@ -125,24 +123,11 @@
   if (projectCards.length > 0) {
     const projectsSection = document.getElementById("projects");
     if (projectsSection) {
-      const scanObserver = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              triggerProjectScan();
-              scanObserver.unobserve(entry.target);
-            }
-          });
-        },
-        { threshold: 0.3 }
-      );
-      scanObserver.observe(projectsSection);
+      onceVisible(projectsSection, triggerProjectScan, { threshold: 0.3 });
     }
     projectCards.forEach((card) => {
       card.addEventListener("mouseenter", () => {
-        card.classList.remove("is-scan");
-        void card.offsetWidth;
-        card.classList.add("is-scan");
+        restartAnimation(card, "is-scan");
       });
     });
   }
@@ -150,7 +135,7 @@
   const updateScrollProgress = () => {
     const scrollTop = window.scrollY;
     const maxScrollable = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
-    const progress = Math.min(scrollTop / maxScrollable, 1);
+    const progress = clamp(scrollTop / maxScrollable, 0, 1);
     root.style.setProperty("--scroll-progress", progress.toFixed(4));
     window.dispatchEvent(
       new CustomEvent("cyber-scroll", {
@@ -174,10 +159,7 @@
   let rafId = 0;
   let isAudioLive = false;
 
-  const setAudioStatus = (text, isError = false) => {
-    audioStatus.textContent = text;
-    audioStatus.style.color = isError ? "#ff8fcb" : "#f0b4ff";
-  };
+  const setAudioStatus = createStatusUpdater(audioStatus, "#f0b4ff", "#ff8fcb");
 
   const stopAudio = () => {
     if (!isAudioLive) {
@@ -188,7 +170,7 @@
     audioButton.classList.remove("is-active");
     audioButton.textContent = "启动节奏引擎";
     root.style.setProperty("--beat-energy", "0");
-    window.__cyberBeatEnergy = 0;
+    sharedState.beatEnergy = 0;
     setAudioStatus("节奏引擎待机 · 点击启动");
 
     if (tickTimer) {
@@ -235,9 +217,9 @@
       sum += bins[i];
     }
     const average = sum / useBins / 255;
-    const energy = Math.min(1, average * 1.8);
+    const energy = clamp(average * 1.8, 0, 1);
     root.style.setProperty("--beat-energy", energy.toFixed(3));
-    window.__cyberBeatEnergy = energy;
+    sharedState.beatEnergy = energy;
     rafId = window.requestAnimationFrame(readEnergy);
   };
 

@@ -179,6 +179,16 @@
     audioStatus.style.color = isError ? "#ff8fcb" : "#f0b4ff";
   };
 
+  const safeDisconnect = (node, label) => {
+    try {
+      if (node && typeof node.disconnect === "function") {
+        node.disconnect();
+      }
+    } catch (err) {
+      console.warn("断开 " + label + " 时出错：", err);
+    }
+  };
+
   const stopAudio = () => {
     if (!isAudioLive) {
       return;
@@ -200,25 +210,23 @@
       rafId = 0;
     }
     if (oscMain) {
-      oscMain.stop();
-      oscMain.disconnect();
+      try { oscMain.stop(); } catch (err) { console.warn("停止 oscMain 时出错：", err); }
+      safeDisconnect(oscMain, "oscMain");
       oscMain = null;
     }
     if (oscAccent) {
-      oscAccent.stop();
-      oscAccent.disconnect();
+      try { oscAccent.stop(); } catch (err) { console.warn("停止 oscAccent 时出错：", err); }
+      safeDisconnect(oscAccent, "oscAccent");
       oscAccent = null;
     }
-    if (pulseGain) {
-      pulseGain.disconnect();
-      pulseGain = null;
-    }
-    if (analyser) {
-      analyser.disconnect();
-      analyser = null;
-    }
+    safeDisconnect(pulseGain, "pulseGain");
+    pulseGain = null;
+    safeDisconnect(analyser, "analyser");
+    analyser = null;
     if (audioContext) {
-      void audioContext.close();
+      audioContext.close().catch((err) => {
+        console.warn("AudioContext 关闭失败：", err);
+      });
       audioContext = null;
     }
   };
@@ -311,7 +319,10 @@
       stopAudio();
       return;
     }
-    void startAudio();
+    startAudio().catch((err) => {
+      console.error("启动音频未捕获异常：", err);
+      setAudioStatus("节奏引擎启动失败，请重试。", true);
+    });
   });
 
   window.addEventListener("beforeunload", stopAudio);

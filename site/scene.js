@@ -15,7 +15,14 @@ async function loadThreeModule() {
     return await import("https://unpkg.com/three@0.166.1/build/three.module.js");
   } catch (firstError) {
     console.warn("unpkg 加载 three.js 失败，尝试 jsDelivr。", firstError);
-    return import("https://cdn.jsdelivr.net/npm/three@0.166.1/build/three.module.js");
+    try {
+      return await import("https://cdn.jsdelivr.net/npm/three@0.166.1/build/three.module.js");
+    } catch (secondError) {
+      console.error("jsDelivr 加载 three.js 也失败。", secondError);
+      throw new Error(
+        "所有 CDN 均加载失败 (unpkg: " + firstError.message + ", jsDelivr: " + secondError.message + ")"
+      );
+    }
   }
 }
 
@@ -249,21 +256,33 @@ async function initScene() {
       canvas.removeEventListener("pointerdown", onDragStart);
       canvas.removeEventListener("pointerup", onDragEnd);
       canvas.removeEventListener("pointerleave", onDragEnd);
-      starsGeometry.dispose();
-      starsMaterial.dispose();
-      ringA.geometry.dispose();
-      ringB.geometry.dispose();
-      wireCore.geometry.dispose();
-      ringA.material.dispose();
-      ringB.material.dispose();
-      wireCore.material.dispose();
-      renderer.dispose();
+      const disposables = [
+        starsGeometry, starsMaterial,
+        ringA.geometry, ringB.geometry, wireCore.geometry,
+        ringA.material, ringB.material, wireCore.material,
+        renderer
+      ];
+      disposables.forEach((resource) => {
+        try {
+          resource.dispose();
+        } catch (err) {
+          console.warn("清理 Three.js 资源时出错：", err);
+        }
+      });
     });
   } catch (error) {
     console.error("Three.js 背景初始化失败：", error);
     setStatus("动态背景加载失败，已降级为静态模式。", true);
-    canvas.style.display = "none";
+    if (canvas) {
+      canvas.style.display = "none";
+    }
   }
 }
 
-void initScene();
+initScene().catch((error) => {
+  console.error("场景初始化未捕获异常：", error);
+  setStatus("动态背景加载失败，已降级为静态模式。", true);
+  if (canvas) {
+    canvas.style.display = "none";
+  }
+});
